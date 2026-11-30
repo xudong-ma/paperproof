@@ -1,4 +1,4 @@
-# PaperProof
+# PaperProof-skill
 
 **Proofread and revise your paper sentence by sentence with Claude.**
 
