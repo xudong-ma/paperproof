@@ -40,16 +40,12 @@ where you work:
 
 PaperProof is also a Claude skill ([`SKILL.md`](SKILL.md)).
 
-**Install the skill.** Download `paperproof-skill.zip` from the
-[latest release](../../releases/latest) (or build it, below). In Claude, open **Customize > Skills**,
-click **+**, choose **Create skill > Upload a skill**, and upload the zip. Make sure the skill is
-turned on.
+**Install the skill.** In any Claude chat, paste this repository's link,
+`https://github.com/xudong-ma/paperproof`, and say "install this skill". Claude shows a skill card;
+click **Save**. That's it: the skill fetches its scripts from this repository the first time it runs.
 
-To build the zip yourself, from the folder that contains `paperproof/`:
-
-```bash
-zip -r paperproof-skill.zip paperproof/SKILL.md paperproof/LICENSE paperproof/scripts paperproof/web -x "*/__pycache__/*"
-```
+(Alternatively, download `paperproof-skill.zip` from the [latest release](../../releases/latest)
+and upload it on the Skills page of Claude's settings.)
 
 **Use it.** In a new chat, say:
 
