@@ -41,7 +41,7 @@ where you work:
 PaperProof is also a Claude skill ([`SKILL.md`](SKILL.md)).
 
 **Install the skill.** In any Claude chat, paste this repository's link,
-`https://github.com/xudong-ma/paperproof`, and say "install this skill". Claude shows a skill card;
+`https://github.com/xudong-ma/paperproof-skill`, and say "install this skill". Claude shows a skill card;
 click **Save**. That's it: the skill fetches its scripts from this repository the first time it runs.
 
 (Alternatively, download `paperproof-skill.zip` from the [latest release](../../releases/latest)
