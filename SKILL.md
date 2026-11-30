@@ -34,7 +34,7 @@ repository instead:
 PP="<folder of this SKILL.md>"
 if [ ! -f "$PP/scripts/build_page.py" ]; then
   PP=/tmp/paperproof
-  [ -d $PP ] || git clone -q https://github.com/<github-user>/paperproof $PP
+  [ -d $PP ] || git clone -q https://github.com/xudong-ma/paperproof $PP
 fi
 pip install --break-system-packages -q pymupdf pillow python-docx lxml 2>/dev/null || true
 ```
