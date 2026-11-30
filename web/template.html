@@ -1,0 +1,156 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an editor's proof of the manuscript
+   IDEA a printed galley proof with pencilled margin notes
+   PICTURE a strip map of the whole paper, one tick per sentence, filled where a note exists
+   COLOUR paper white, ink, figure blue #0F4D92 for notes, pencil-yellow for the sentence in hand
+   TYPE Source Serif 4 for the paper, Inter for the tool
+   LAYOUT laptop: paper column + sticky notes list on the right; phone: one column, notes inline */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#15181c);--paper:light-dark(#ffffff,#1c2026);--ink:light-dark(#1d232b,#e6e9ee);--muted:light-dark(#5b6470,#9aa4b1);--rule:light-dark(#e3e1da,#2c323a);--blue:light-dark(#0f4d92,#7fb0ea);--blue-soft:light-dark(#e3ecf7,#1f2d40);--pencil:light-dark(#fff0a8,#4a4120);--red:light-dark(#b64342,#e08b8a);--green:light-dark(#1f7a4a,#7fd3a3);--green-soft:light-dark(#e2f3e8,#1d3328);--orange:light-dark(#c2560e,#f0a060)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:12px}
+.bar h1{font:600 20px/1.2 Inter,sans-serif;margin:0;letter-spacing:-.01em}
+.count{color:var(--muted)}.count b{color:var(--blue);font-variant-numeric:tabular-nums}
+.bar .sp{flex:1}
+button{font:500 14px Inter,sans-serif;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--blue)}button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
+.strip{display:flex;gap:6px;align-items:flex-end;padding-bottom:10px;overflow-x:auto}
+.seg{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+.seg .ticks{display:flex;gap:1px;height:18px;align-items:stretch}
+.seg i{display:block;width:4px;background:var(--rule);border-radius:1px;cursor:pointer}
+.seg i.has{background:var(--blue)}
+.seg span{font-size:11px;color:var(--muted);white-space:nowrap}
+main.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding-block:24px 80px}
+@media(min-width:1100px){main.grid{grid-template-columns:minmax(0,760px) minmax(0,1fr)}}
+article{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:clamp(20px,4vw,48px);font:17px/1.65 "Source Serif 4",Georgia,serif}
+article .title{font:600 26px/1.25 "Source Serif 4",serif;margin:0 0 12px;letter-spacing:-.01em}
+article h2{font:600 19px/1.3 Inter,sans-serif;margin:36px 0 10px}
+article h3{font:600 16px/1.3 Inter,sans-serif;margin:26px 0 8px;color:var(--muted)}
+article p{margin:0 0 14px}
+article li.pitem{margin:0 0 10px 18px;list-style:disc}
+.s{cursor:pointer;border-radius:3px;padding:1px 0;transition:background-color .15s}
+.s:hover{background:var(--blue-soft)}
+.s.has{background:linear-gradient(transparent 62%,var(--blue-soft) 62%);box-shadow:inset 0 -2px 0 var(--blue)}
+.s.sel{background:var(--pencil);box-shadow:none}
+.sid{font:500 10px Inter,sans-serif;color:var(--muted);vertical-align:super;margin-left:1px;user-select:none}
+.ph{color:var(--red)}
+.eq{overflow-x:auto;margin:6px 0 16px;text-align:center}
+figure{margin:22px 0;padding:14px;border:1px solid var(--rule);border-radius:6px;background:light-dark(#fcfcfb,#191c21)}
+figure img{display:block;width:100%;height:auto;border-radius:3px;background:#fff}
+figcaption{font-size:15px;line-height:1.55;margin-top:10px}
+figcaption .lab{font:600 13px Inter,sans-serif;margin-right:6px}
+.tbl{overflow-x:auto;margin-top:10px}
+.tbl table{border-collapse:collapse;font:13px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums;width:100%}
+.tbl td{padding:4px 6px;border-top:1px solid var(--rule);text-align:center;white-space:nowrap}
+.tbl tr:first-child td{border-top:2px solid var(--ink);font-weight:600}
+.tbl td:first-child{text-align:left}
+.editor{font:15px/1.5 Inter,sans-serif;background:var(--paper);border:2px solid var(--blue);border-radius:8px;padding:14px;margin:6px 0 18px}
+.editor q{display:block;font:italic 15px/1.5 "Source Serif 4",serif;color:var(--muted);margin-bottom:10px;quotes:none}
+.editor .meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{min-height:32px;padding:4px 10px;font-size:13px;border-radius:999px}
+textarea{width:100%;min-height:92px;font:16px/1.5 Inter,sans-serif;border:1px solid var(--rule);border-radius:6px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row .msg{color:var(--muted);font-size:13px}
+.inote{font:14px/1.5 Inter,sans-serif;border-left:3px solid var(--blue);background:var(--blue-soft);padding:8px 12px;margin:-4px 0 14px;border-radius:0 6px 6px 0;cursor:pointer;white-space:pre-wrap}
+.inote .k{font-weight:600;color:var(--blue);margin-right:6px}
+aside.side{display:none}
+@media(min-width:1100px){aside.side{display:block;position:sticky;top:140px;align-self:start;max-height:calc(100vh - 160px);overflow:auto}.inote{display:none}}
+.side h2{font:600 15px Inter,sans-serif;margin:0 0 10px}
+.side .note{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.side .note:hover{border-color:var(--blue)}
+.side .note .k{font:600 12px Inter,sans-serif;color:var(--blue)}
+.side .note .q{font:italic 13px/1.4 "Source Serif 4",serif;color:var(--muted);margin:3px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.side .note .t{font-size:14px;white-space:pre-wrap}
+.general{margin-bottom:18px}
+.general textarea{min-height:70px}
+.empty{color:var(--muted);font-size:14px}
+.warn{background:var(--pencil);padding:8px 12px;border-radius:6px;font-size:14px;margin-top:8px}
+.only .blk:not(.hasnote){display:none}
+
+.s.ed{background:none;box-shadow:inset 0 -2px 0 var(--green)}
+.s del{color:var(--red);text-decoration:line-through;text-decoration-thickness:1.5px}
+.s ins{color:var(--green);text-decoration:none;background:var(--green-soft);border-radius:2px}
+.s.bm{position:relative}
+.s.bm::before{content:"Bookmark";font:600 11px Inter,sans-serif;color:#fff;background:var(--orange);border-radius:3px;padding:1px 5px;margin-right:4px;vertical-align:2px}
+.seg i.bmk{background:var(--orange)!important;width:6px}
+.seg i.prog{outline:2px solid var(--ink);outline-offset:-1px}
+.editor label{display:block;font:600 13px Inter,sans-serif;margin:10px 0 4px}
+.editor .hint{font-weight:400;color:var(--muted)}
+.editor textarea.edit{font:16px/1.55 "Source Serif 4",Georgia,serif;min-height:110px}
+.editor textarea.cmt{min-height:64px}
+.nav{display:flex;flex-wrap:wrap;gap:8px}
+.nav button{min-height:34px;padding:5px 10px;font-size:13px}
+.nav .bmb{border-color:var(--orange);color:var(--orange)}
+.side .note .ed{font-size:14px;margin:4px 0;padding-left:8px;border-left:2px solid var(--green)}
+.side .note .ed b,.inote b{font-weight:600;color:var(--green)}
+.resolved{margin-top:18px;font-size:14px}.resolved summary{cursor:pointer;font-weight:600;color:var(--muted)}.resolved .note{opacity:.85}.resolved .rp{color:var(--green);font-size:13px;margin-top:4px}
+
+.drawer{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);right:0;bottom:0;width:min(640px,100vw);background:var(--bg);border-left:1px solid var(--rule);box-shadow:-12px 0 32px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.drawer[hidden]{display:none}
+.dhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:16px max(20px,env(safe-area-inset-right,0px)) 12px 20px;border-bottom:1px solid var(--rule)}
+.dhead h2{font:600 18px Inter,sans-serif;margin:0;flex:1}
+.dhead .dsub{order:3;flex-basis:100%;font-size:13px;color:var(--muted)}
+.dbody{overflow:auto;padding:8px 20px 40px}
+.rsec{font:600 14px Inter,sans-serif;color:var(--blue);margin:18px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.ritem{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.ritem .k{font:600 12px Inter,sans-serif;color:var(--blue);cursor:pointer}
+.ritem .row2{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;margin-top:6px;align-items:start}
+.ritem .lab{font-size:12px;color:var(--muted);padding-top:2px}
+.ritem .was{font-family:"Source Serif 4",serif;color:var(--muted)}
+.ritem .now{font-family:"Source Serif 4",serif}
+.ritem .you{white-space:pre-wrap}
+.ritem .rp{color:var(--green)}
+.legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px;padding-bottom:8px}
+.pdfonly{display:none;color:var(--orange)}
+[data-mode="pdf"] .pdfonly{display:inline}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+@media(max-width:600px){article{font-size:16px}.bar h1{font-size:17px}}
+</style>
+
+<header class="top" data-mode="__MODE__"><div class="wrap">
+  <div class="bar">
+    <h1>__TITLE__</h1>
+    <span class="count"><b id="n">0</b> of <span id="tot"></span> sentences annotated</span>
+    <span class="sp"></span>
+    <span class="nav"><button id="gobm" class="bmb" hidden></button><button id="goprog" hidden></button></span>
+    <button id="only">Annotated paragraphs only</button>
+    <button id="done" class="primary">Done for this round</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Commented</span><span><i style="background:var(--green)"></i>Edited</span><span><i style="background:var(--orange)"></i>Bookmark</span><span>Click any sentence to comment, edit it, or bookmark it</span><span class="pdfonly">PDF: comment-only; Claude returns a list of revisions</span></div>
+  <div class="strip" id="strip" aria-label="One tick per sentence; blue ticks have comments"></div>
+  <div id="status"></div>
+</div></header>
+
+<div class="wrap"><main class="grid">
+  <article id="paper"></article>
+  <aside class="side">
+    <div class="general">
+      <h2>General comments (not about one sentence)</h2>
+      <textarea id="gen" placeholder="e.g. the introduction is too long; two sections could be merged…"></textarea>
+      <div class="row"><button id="gensave">Save general comments</button><span class="msg" id="genmsg"></span></div>
+    </div>
+    <h2>All comments <span class="count" id="n2"></span></h2>
+    <div id="list"><p class="empty">Click any sentence in the text to comment on it or edit it.</p></div>
+    <details class="resolved" id="resbox" open><summary>Resolved <span class="nres"></span></summary><div id="reslist"><p class="empty">Nothing resolved yet.</p></div></details>
+  </aside>
+</main></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="sample">__SAMPLE__</script>
+<script>
+window.MathJax={tex:{inlineMath:[['$','$']],macros:{argmax:'\\operatorname*{arg\\,max}'}},svg:{fontCache:'global'},startup:{typeset:false}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+__JS__
+</script>

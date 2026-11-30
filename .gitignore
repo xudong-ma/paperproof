@@ -1,0 +1,11 @@
+paperproof_site/
+demo_*/
+__pycache__/
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.synctex.gz
+
+.DS_Store

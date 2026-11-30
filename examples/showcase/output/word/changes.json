@@ -1,0 +1,37 @@
+[
+ {
+  "para": 3,
+  "old": "Existing methods that achieve a high quality, such as non-local means, are very slow, because they compare every patch with many other patches in a large search window, which makes them unsuitable for large images and for real-time applications.",
+  "new": "High-quality methods such as non-local means are slow. They compare every patch with many others in a large search window, so they are impractical for large images and real-time use."
+ },
+ {
+  "para": 3,
+  "old": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, which is close to the 31.6 dB of non-local means, while being 40 times faster.",
+  "new": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, close to the 31.6 dB of non-local means, and is more than 40 times faster."
+ },
+ {
+  "para": 18,
+  "old": "FastSmooth reaches 31.2 dB, close to non-local means, and is 40 times faster.",
+  "new": "FastSmooth reaches 31.2 dB, 0.4 dB below non-local means, and is more than 40 times faster."
+ },
+ {
+  "para": 22,
+  "old": "FastSmooth is about 40 times faster than non-local means at every size.",
+  "new": "FastSmooth is more than 40 times faster than non-local means at every size."
+ },
+ {
+  "para": 6,
+  "old": "Learned denoisers are accurate, but they need training data and a GPU.",
+  "new": "Learned denoisers are accurate, but they need training data and a GPU, which are often not available where the images are taken."
+ },
+ {
+  "para": 20,
+  "old": "Denoising a synthetic test image.",
+  "new": "Denoising a synthetic test image (Gaussian noise with a standard deviation of 0.18 on a 0-1 intensity scale)."
+ },
+ {
+  "para": 25,
+  "old": "It is nearly as good as non-local means and much faster, which makes it useful for large images and for real-time use.",
+  "new": "It is almost as accurate as non-local means (0.4 dB lower) and more than 40 times faster, so it suits large images and real-time use."
+ }
+]

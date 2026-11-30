@@ -1,0 +1,358 @@
+<title>FastSmooth: Edge-Aware Image Denoising in a Single Pass</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an editor's proof of the manuscript
+   IDEA a printed galley proof with pencilled margin notes
+   PICTURE a strip map of the whole paper, one tick per sentence, filled where a note exists
+   COLOUR paper white, ink, figure blue #0F4D92 for notes, pencil-yellow for the sentence in hand
+   TYPE Source Serif 4 for the paper, Inter for the tool
+   LAYOUT laptop: paper column + sticky notes list on the right; phone: one column, notes inline */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#15181c);--paper:light-dark(#ffffff,#1c2026);--ink:light-dark(#1d232b,#e6e9ee);--muted:light-dark(#5b6470,#9aa4b1);--rule:light-dark(#e3e1da,#2c323a);--blue:light-dark(#0f4d92,#7fb0ea);--blue-soft:light-dark(#e3ecf7,#1f2d40);--pencil:light-dark(#fff0a8,#4a4120);--red:light-dark(#b64342,#e08b8a);--green:light-dark(#1f7a4a,#7fd3a3);--green-soft:light-dark(#e2f3e8,#1d3328);--orange:light-dark(#c2560e,#f0a060)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:12px}
+.bar h1{font:600 20px/1.2 Inter,sans-serif;margin:0;letter-spacing:-.01em}
+.count{color:var(--muted)}.count b{color:var(--blue);font-variant-numeric:tabular-nums}
+.bar .sp{flex:1}
+button{font:500 14px Inter,sans-serif;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--blue)}button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
+.strip{display:flex;gap:6px;align-items:flex-end;padding-bottom:10px;overflow-x:auto}
+.seg{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+.seg .ticks{display:flex;gap:1px;height:18px;align-items:stretch}
+.seg i{display:block;width:4px;background:var(--rule);border-radius:1px;cursor:pointer}
+.seg i.has{background:var(--blue)}
+.seg span{font-size:11px;color:var(--muted);white-space:nowrap}
+main.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;padding-block:24px 80px}
+@media(min-width:1100px){main.grid{grid-template-columns:minmax(0,760px) minmax(0,1fr)}}
+article{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:clamp(20px,4vw,48px);font:17px/1.65 "Source Serif 4",Georgia,serif}
+article .title{font:600 26px/1.25 "Source Serif 4",serif;margin:0 0 12px;letter-spacing:-.01em}
+article h2{font:600 19px/1.3 Inter,sans-serif;margin:36px 0 10px}
+article h3{font:600 16px/1.3 Inter,sans-serif;margin:26px 0 8px;color:var(--muted)}
+article p{margin:0 0 14px}
+article li.pitem{margin:0 0 10px 18px;list-style:disc}
+.s{cursor:pointer;border-radius:3px;padding:1px 0;transition:background-color .15s}
+.s:hover{background:var(--blue-soft)}
+.s.has{background:linear-gradient(transparent 62%,var(--blue-soft) 62%);box-shadow:inset 0 -2px 0 var(--blue)}
+.s.sel{background:var(--pencil);box-shadow:none}
+.sid{font:500 10px Inter,sans-serif;color:var(--muted);vertical-align:super;margin-left:1px;user-select:none}
+.ph{color:var(--red)}
+.eq{overflow-x:auto;margin:6px 0 16px;text-align:center}
+figure{margin:22px 0;padding:14px;border:1px solid var(--rule);border-radius:6px;background:light-dark(#fcfcfb,#191c21)}
+figure img{display:block;width:100%;height:auto;border-radius:3px;background:#fff}
+figcaption{font-size:15px;line-height:1.55;margin-top:10px}
+figcaption .lab{font:600 13px Inter,sans-serif;margin-right:6px}
+.tbl{overflow-x:auto;margin-top:10px}
+.tbl table{border-collapse:collapse;font:13px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums;width:100%}
+.tbl td{padding:4px 6px;border-top:1px solid var(--rule);text-align:center;white-space:nowrap}
+.tbl tr:first-child td{border-top:2px solid var(--ink);font-weight:600}
+.tbl td:first-child{text-align:left}
+.editor{font:15px/1.5 Inter,sans-serif;background:var(--paper);border:2px solid var(--blue);border-radius:8px;padding:14px;margin:6px 0 18px}
+.editor q{display:block;font:italic 15px/1.5 "Source Serif 4",serif;color:var(--muted);margin-bottom:10px;quotes:none}
+.editor .meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chips button{min-height:32px;padding:4px 10px;font-size:13px;border-radius:999px}
+textarea{width:100%;min-height:92px;font:16px/1.5 Inter,sans-serif;border:1px solid var(--rule);border-radius:6px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row .msg{color:var(--muted);font-size:13px}
+.inote{font:14px/1.5 Inter,sans-serif;border-left:3px solid var(--blue);background:var(--blue-soft);padding:8px 12px;margin:-4px 0 14px;border-radius:0 6px 6px 0;cursor:pointer;white-space:pre-wrap}
+.inote .k{font-weight:600;color:var(--blue);margin-right:6px}
+aside.side{display:none}
+@media(min-width:1100px){aside.side{display:block;position:sticky;top:140px;align-self:start;max-height:calc(100vh - 160px);overflow:auto}.inote{display:none}}
+.side h2{font:600 15px Inter,sans-serif;margin:0 0 10px}
+.side .note{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.side .note:hover{border-color:var(--blue)}
+.side .note .k{font:600 12px Inter,sans-serif;color:var(--blue)}
+.side .note .q{font:italic 13px/1.4 "Source Serif 4",serif;color:var(--muted);margin:3px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.side .note .t{font-size:14px;white-space:pre-wrap}
+.general{margin-bottom:18px}
+.general textarea{min-height:70px}
+.empty{color:var(--muted);font-size:14px}
+.warn{background:var(--pencil);padding:8px 12px;border-radius:6px;font-size:14px;margin-top:8px}
+.only .blk:not(.hasnote){display:none}
+
+.s.ed{background:none;box-shadow:inset 0 -2px 0 var(--green)}
+.s del{color:var(--red);text-decoration:line-through;text-decoration-thickness:1.5px}
+.s ins{color:var(--green);text-decoration:none;background:var(--green-soft);border-radius:2px}
+.s.bm{position:relative}
+.s.bm::before{content:"Bookmark";font:600 11px Inter,sans-serif;color:#fff;background:var(--orange);border-radius:3px;padding:1px 5px;margin-right:4px;vertical-align:2px}
+.seg i.bmk{background:var(--orange)!important;width:6px}
+.seg i.prog{outline:2px solid var(--ink);outline-offset:-1px}
+.editor label{display:block;font:600 13px Inter,sans-serif;margin:10px 0 4px}
+.editor .hint{font-weight:400;color:var(--muted)}
+.editor textarea.edit{font:16px/1.55 "Source Serif 4",Georgia,serif;min-height:110px}
+.editor textarea.cmt{min-height:64px}
+.nav{display:flex;flex-wrap:wrap;gap:8px}
+.nav button{min-height:34px;padding:5px 10px;font-size:13px}
+.nav .bmb{border-color:var(--orange);color:var(--orange)}
+.side .note .ed{font-size:14px;margin:4px 0;padding-left:8px;border-left:2px solid var(--green)}
+.side .note .ed b,.inote b{font-weight:600;color:var(--green)}
+.resolved{margin-top:18px;font-size:14px}.resolved summary{cursor:pointer;font-weight:600;color:var(--muted)}.resolved .note{opacity:.85}.resolved .rp{color:var(--green);font-size:13px;margin-top:4px}
+
+.drawer{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);right:0;bottom:0;width:min(640px,100vw);background:var(--bg);border-left:1px solid var(--rule);box-shadow:-12px 0 32px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.drawer[hidden]{display:none}
+.dhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:16px max(20px,env(safe-area-inset-right,0px)) 12px 20px;border-bottom:1px solid var(--rule)}
+.dhead h2{font:600 18px Inter,sans-serif;margin:0;flex:1}
+.dhead .dsub{order:3;flex-basis:100%;font-size:13px;color:var(--muted)}
+.dbody{overflow:auto;padding:8px 20px 40px}
+.rsec{font:600 14px Inter,sans-serif;color:var(--blue);margin:18px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.ritem{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.ritem .k{font:600 12px Inter,sans-serif;color:var(--blue);cursor:pointer}
+.ritem .row2{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;margin-top:6px;align-items:start}
+.ritem .lab{font-size:12px;color:var(--muted);padding-top:2px}
+.ritem .was{font-family:"Source Serif 4",serif;color:var(--muted)}
+.ritem .now{font-family:"Source Serif 4",serif}
+.ritem .you{white-space:pre-wrap}
+.ritem .rp{color:var(--green)}
+.legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px;padding-bottom:8px}
+.pdfonly{display:none;color:var(--orange)}
+[data-mode="pdf"] .pdfonly{display:inline}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+@media(max-width:600px){article{font-size:16px}.bar h1{font-size:17px}}
+</style>
+
+<header class="top" data-mode="latex"><div class="wrap">
+  <div class="bar">
+    <h1>FastSmooth: Edge-Aware Image Denoising in a Single Pass</h1>
+    <span class="count"><b id="n">0</b> of <span id="tot"></span> sentences annotated</span>
+    <span class="sp"></span>
+    <span class="nav"><button id="gobm" class="bmb" hidden></button><button id="goprog" hidden></button></span>
+    <button id="only">Annotated paragraphs only</button>
+    <button id="done" class="primary">Done for this round</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Commented</span><span><i style="background:var(--green)"></i>Edited</span><span><i style="background:var(--orange)"></i>Bookmark</span><span>Click any sentence to comment, edit it, or bookmark it</span><span class="pdfonly">PDF: comment-only; Claude returns a list of revisions</span></div>
+  <div class="strip" id="strip" aria-label="One tick per sentence; blue ticks have comments"></div>
+  <div id="status"></div>
+</div></header>
+
+<div class="wrap"><main class="grid">
+  <article id="paper"></article>
+  <aside class="side">
+    <div class="general">
+      <h2>General comments (not about one sentence)</h2>
+      <textarea id="gen" placeholder="e.g. the introduction is too long; two sections could be merged…"></textarea>
+      <div class="row"><button id="gensave">Save general comments</button><span class="msg" id="genmsg"></span></div>
+    </div>
+    <h2>All comments <span class="count" id="n2"></span></h2>
+    <div id="list"><p class="empty">Click any sentence in the text to comment on it or edit it.</p></div>
+    <details class="resolved" id="resbox" open><summary>Resolved <span class="nres"></span></summary><div id="reslist"><p class="empty">Nothing resolved yet.</p></div></details>
+  </aside>
+</main></div>
+
+<script type="application/json" id="data">[{"type": "title", "html": "FastSmooth: Edge-Aware Image Denoising in a Single Pass"}, {"type": "h2", "html": "Abstract", "num": ""}, {"type": "p", "id": "Abs.1", "sents": [{"id": "Abs.1.1", "html": "Image denoising removes random noise while it keeps edges and textures.", "tex": "Image denoising removes random noise while it keeps edges and textures."}, {"id": "Abs.1.2", "html": "High-quality methods such as non-local means are slow.", "tex": "High-quality methods such as non-local means are slow."}, {"id": "Abs.1.3", "html": "They compare every patch with many others in a large search window, so they are impractical for large images and real-time use.", "tex": "They compare every patch with many others in a large search window, so they are impractical for large images and real-time use."}, {"id": "Abs.1.4", "html": "We propose FastSmooth, which weights each pixel of a small neighbourhood by its similarity in an edge map and filters the image in one pass.", "tex": "We propose FastSmooth, which weights each pixel of a small neighbourhood by its similarity in an edge map and filters the image in one pass."}, {"id": "Abs.1.5", "html": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, close to the 31.6 dB of non-local means, and is more than 40 times faster.", "tex": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2\\,dB, close to the 31.6\\,dB of non-local means, and is more than 40 times faster."}, {"id": "Abs.1.6", "html": "The code is publicly available.", "tex": "The code is publicly available."}]}, {"type": "h2", "num": "1", "html": "Introduction"}, {"type": "p", "id": "1.1", "sents": [{"id": "1.1.1", "html": "Noise is present in almost every digital image, in particular when the light is low or the exposure is short [1].", "tex": "Noise is present in almost every digital image, in particular when the light is low or the exposure is short \\cite{noise}."}, {"id": "1.1.2", "html": "Denoising is therefore a basic step in many imaging pipelines.", "tex": "Denoising is therefore a basic step in many imaging pipelines."}, {"id": "1.1.3", "html": "A good denoiser should remove noise, preserve edges, and run fast enough for large images.", "tex": "A good denoiser should remove noise, preserve edges, and run fast enough for large images."}]}, {"type": "p", "id": "1.2", "sents": [{"id": "1.2.1", "html": "Classical filters such as the Gaussian blur are fast, but they smooth edges together with the noise (Fig. 2).", "tex": "Classical filters such as the Gaussian blur are fast, but they smooth edges together with the noise (Fig.~\\ref{fig:examples})."}, {"id": "1.2.2", "html": "Non-local means [2] gives much sharper results, but it is slow, because it searches a large window for similar patches.", "tex": "Non-local means \\cite{nlm} gives much sharper results, but it is slow, because it searches a large window for similar patches."}, {"id": "1.2.3", "html": "Learned denoisers are accurate, but they need training data and a GPU, which are often not available where the images are taken.", "tex": "Learned denoisers are accurate, but they need training data and a GPU, which are often not available where the images are taken."}]}, {"type": "float", "id": "F2.1", "sents": [{"id": "F2.1.1", "html": "Denoising a synthetic test image (Gaussian noise with a standard deviation of 0.18 on a 0-1 intensity scale).", "tex": "Denoising a synthetic test image (Gaussian noise with a standard deviation of 0.18 on a 0-1 intensity scale)."}, {"id": "F2.1.2", "html": "The Gaussian blur smooths the edges, while FastSmooth keeps them sharp.", "tex": "The Gaussian blur smooths the edges, while FastSmooth keeps them sharp."}], "kind": "Fig.", "num": "2", "src": "fig_examples.png", "img": "figs/fig_examples.jpg"}, {"type": "p", "id": "1.3", "sents": [{"id": "1.3.1", "html": "In this paper, we show that an edge map computed once is enough to guide a single filtering pass (Fig. 1).", "tex": "In this paper, we show that an edge map computed once is enough to guide a single filtering pass (Fig.~\\ref{fig:overview})."}, {"id": "1.3.2", "html": "Our contributions are as follows:", "tex": "Our contributions are as follows:"}]}, {"type": "float", "id": "F1.1", "sents": [{"id": "F1.1.1", "html": "Overview of FastSmooth.", "tex": "Overview of FastSmooth."}, {"id": "F1.1.2", "html": "The edge map is computed once and guides a single filtering pass.", "tex": "The edge map is computed once and guides a single filtering pass."}], "kind": "Fig.", "num": "1", "src": "fig_overview.png", "img": "figs/fig_overview.jpg"}, {"type": "li", "id": "1.4", "sents": [{"id": "1.4.1", "html": "An edge-aware weight that needs no patch search.", "tex": "An edge-aware weight that needs no patch search."}]}, {"type": "li", "id": "1.5", "sents": [{"id": "1.5.1", "html": "A single-pass filter whose run time is linear in the number of pixels.", "tex": "A single-pass filter whose run time is linear in the number of pixels."}]}, {"type": "li", "id": "1.6", "sents": [{"id": "1.6.1", "html": "An evaluation on 120 images against classical and fast baselines.", "tex": "An evaluation on 120 images against classical and fast baselines."}]}, {"type": "h2", "num": "2", "html": "Method"}, {"type": "p", "id": "2.1", "sents": [{"id": "2.1.1", "html": "Let $I$ be the noisy image and E its edge map, computed with the Sobel operator.", "tex": "Let $I$ be the noisy image and E its edge map, computed with the Sobel operator."}, {"id": "2.1.2", "html": "For each pixel $p$, FastSmooth averages its neighbours $q$ in a $5\\times5$ window with the weight", "tex": "For each pixel $p$, FastSmooth averages its neighbours $q$ in a $5\\times5$ window with the weight"}]}, {"type": "eq", "id": "2.eq1", "tex": "w(p,q) = \\exp\\!\\left(-\\frac{(E_p - E_q)^2}{\\sigma^2}\\right),", "num": "1"}, {"type": "p", "id": "2.2", "sents": [{"id": "2.2.1", "html": "where $\\sigma$ controls how strongly edges stop the smoothing.", "tex": "where $\\sigma$ controls how strongly edges stop the smoothing."}, {"id": "2.2.2", "html": "Because the weights only depend on $E$, they are computed once, and the whole filter runs in a single pass over the image.", "tex": "Because the weights only depend on $E$, they are computed once, and the whole filter runs in a single pass over the image."}]}, {"type": "h2", "num": "3", "html": "Results"}, {"type": "p", "id": "3.1", "sents": [{"id": "3.1.1", "html": "We evaluate on 120 images with added Gaussian noise of standard deviation 25 (Table 1).", "tex": "We evaluate on 120 images with added Gaussian noise of standard deviation 25 (Table~\\ref{tab:results})."}, {"id": "3.1.2", "html": "FastSmooth reaches 31.2 dB, 0.4 dB below non-local means, and is more than 40 times faster.", "tex": "FastSmooth reaches 31.2\\,dB, 0.4 dB below non-local means, and is more than 40 times faster."}, {"id": "3.1.3", "html": "Fig. 2 shows that edges stay sharp, whereas the Gaussian blur smears them.", "tex": "Fig.~\\ref{fig:examples} shows that edges stay sharp, whereas the Gaussian blur smears them."}, {"id": "3.1.4", "html": "The run time grows linearly with the number of pixels (Fig. 3), so a $2048\\times2048$ image takes about 3 s on one CPU core.", "tex": "The run time grows linearly with the number of pixels (Fig.~\\ref{fig:speed}), so a $2048\\times2048$ image takes about 3\\,s on one CPU core."}]}, {"type": "float", "id": "T1.1", "sents": [{"id": "T1.1.1", "html": "PSNR and run time on 120 images (noise standard deviation 25).", "tex": "PSNR and run time on 120 images (noise standard deviation 25)."}, {"id": "T1.1.2", "html": "Best values in bold.", "tex": "Best values in bold."}], "kind": "Table", "num": "1", "src": null, "table": [[{"t": "Method", "span": 1}, {"t": "PSNR (dB)", "span": 1}, {"t": "Time per image (s)", "span": 1}], [{"t": "Gaussian blur", "span": 1}, {"t": "27.4", "span": 1}, {"t": "0.02", "span": 1}], [{"t": "BM3D-lite", "span": 1}, {"t": "30.9", "span": 1}, {"t": "13.2", "span": 1}], [{"t": "Non-local means", "span": 1}, {"t": "\u003cb>31.6\u003c/b>", "span": 1}, {"t": "31.5", "span": 1}], [{"t": "FastSmooth (ours)", "span": 1}, {"t": "31.2", "span": 1}, {"t": "\u003cb>0.74\u003c/b>", "span": 1}]]}, {"type": "float", "id": "F3.1", "sents": [{"id": "F3.1.1", "html": "Run time against image size.", "tex": "Run time against image size."}, {"id": "F3.1.2", "html": "FastSmooth is more than 40 times faster than non-local means at every size.", "tex": "FastSmooth is more than 40 times faster than non-local means at every size."}], "kind": "Fig.", "num": "3", "src": "fig_speed.png", "img": "figs/fig_speed.jpg"}, {"type": "h2", "num": "4", "html": "Conclusion"}, {"type": "p", "id": "4.1", "sents": [{"id": "4.1.1", "html": "FastSmooth denoises an image in one edge-aware pass.", "tex": "FastSmooth denoises an image in one edge-aware pass."}, {"id": "4.1.2", "html": "It is almost as accurate as non-local means (0.4 dB lower) and more than 40 times faster, so it suits large images and real-time use.", "tex": "It is almost as accurate as non-local means (0.4 dB lower) and more than 40 times faster, so it suits large images and real-time use."}]}]</script>
+<script type="application/json" id="sample">{"notes": {}, "resolved": [{"sid": "Abs.1.2", "section": "Abstract", "sentence": "Existing methods that achieve a high quality, such as non-local means, are very slow, because they compare every patch with many other patches in a large search window, which makes them unsuitable for large images and for real-time applications.", "text": "Too long. Split it and say the problem plainly.", "edit": "", "reply": "Split into two sentences: the first states the problem (slow), the second gives the reason and the consequence.", "after": "High-quality methods such as non-local means are slow. They compare every patch with many others in a large search window, so they are impractical for large images and real-time use.", "resolvedAt": "2026-11-29T21:00:00Z"}, {"sid": "Abs.1.4", "section": "Abstract", "sentence": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, which is close to the 31.6 dB of non-local means, while being 40 times faster.", "text": "Check the speed-up against Table 1.", "edit": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, close to the 31.6 dB of non-local means, and is 40 times faster.", "reply": "Adopted your edit. Table 1 gives 31.5 s / 0.74 s = 42.6 times (Fig. 3: 42-43 times at every size), so \"40 times\" became \"more than 40 times\" here, in Section 3 and in the Fig. 3 caption.", "after": "On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, close to the 31.6 dB of non-local means, and is more than 40 times faster. FastSmooth reaches 31.2 dB, 0.4 dB below non-local means, and is more than 40 times faster. FastSmooth is more than 40 times faster than non-local means at every size.", "resolvedAt": "2026-11-29T21:00:00Z"}, {"sid": "1.2.3", "section": "1. Introduction", "sentence": "Learned denoisers are accurate, but they need training data and a GPU.", "text": "So what? Link this to why we need a fast classical filter.", "edit": "", "reply": "Added the consequence, which leads to the next paragraph (a fast filter without training). Check that this matches your intent.", "after": "Learned denoisers are accurate, but they need training data and a GPU, which are often not available where the images are taken.", "resolvedAt": "2026-11-29T21:00:00Z"}, {"sid": "F2.1.1", "section": "Fig. 2 caption", "sentence": "Denoising a synthetic test image.", "text": "Give the noise level used in this figure.", "edit": "", "reply": "Added the noise level used to make the figure (0.18 on a 0-1 scale).", "after": "Denoising a synthetic test image (Gaussian noise with a standard deviation of 0.18 on a 0-1 intensity scale).", "resolvedAt": "2026-11-29T21:00:00Z"}, {"sid": "4.1.2", "section": "4. Conclusion", "sentence": "It is nearly as good as non-local means and much faster, which makes it useful for large images and for real-time use.", "text": "", "edit": "It is almost as accurate as non-local means and much faster, so it suits large images and real-time use.", "reply": "Adopted your edit and gave the numbers, consistent with the abstract (0.4 dB lower, more than 40 times faster).", "after": "It is almost as accurate as non-local means (0.4 dB lower) and more than 40 times faster, so it suits large images and real-time use.", "resolvedAt": "2026-11-29T21:00:00Z"}], "meta": {}}</script>
+<script>
+window.MathJax={tex:{inlineMath:[['$','$']],macros:{argmax:'\\operatorname*{arg\\,max}'}},svg:{fontCache:'global'},startup:{typeset:false}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+{
+const B=JSON.parse(document.getElementById('data').textContent);
+const S={}; const order=[]; const blockOf={};
+const secOf={};{let cs='';B.forEach(b=>{if(b.type==='h2')cs=(b.num?b.num+'. ':'')+b.html;else if(b.type==='h3')cs=b.num+' '+b.html;(b.sents||[]).forEach(s=>{S[s.id]=s;order.push(s.id);blockOf[s.id]=b.id;secOf[s.id]=b.type==='float'?b.kind+' '+b.num+' caption':cs})})}
+const notes={}; let db=null, meta={bookmark:null,progress:null};
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plain=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent};
+const docId=sid=>sid.replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
+const has=n=>!!(n&&(n.text||n.edit));
+$('tot').textContent=order.length;
+const typeset=els=>{try{if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise(els).catch(()=>{})}catch(e){}};
+
+/* word-level diff between the original sentence and the edited one; $...$ stays one token */
+const tok=s=>s.match(/\$[^$]*\$|\s+|[^\s$]+/g)||[];
+function diffHTML(a,b){
+  const A=tok(a),Bt=tok(b),n=A.length,m=Bt.length;
+  const L=Array.from({length:n+1},()=>new Int16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===Bt[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];let i=0,j=0;const push=(k,x)=>{const l=out[out.length-1];if(l&&l[0]===k)l[1]+=x;else out.push([k,x])};
+  while(i<n&&j<m){if(A[i]===Bt[j]){push('=',A[i]);i++;j++}else if(L[i+1][j]>=L[i][j+1]){push('-',A[i]);i++}else{push('+',Bt[j]);j++}}
+  while(i<n)push('-',A[i++]);while(j<m)push('+',Bt[j++]);
+  return out.map(([k,x])=>k==='='?esc(x):k==='-'?(x.trim()?`<del>${esc(x)}</del>`:''):(x.trim()?`<ins>${esc(x)}</ins>`:esc(x))).join('');
+}
+const orig=sid=>plain(S[sid].html);
+
+function sentHTML(s){return `<span class="s" data-sid="${s.id}"><span class="tx">${s.html}</span><span class="sid">${s.id}</span></span> `}
+function render(){
+  const out=[];
+  for(const b of B){
+    if(b.type==='title') out.push(`<h1 class="title">${b.html}</h1>`);
+    else if(b.type==='h2') out.push(`<h2>${b.num?b.num+'. ':''}${b.html}</h2>`);
+    else if(b.type==='h3') out.push(`<h3>${b.num} ${b.html}</h3>`);
+    else if(b.type==='eq') out.push(`<div class="eq">$$${esc(b.tex)}\\tag{${b.num}}$$</div>`);
+    else if(b.type==='p') out.push(`<div class="blk" data-b="${b.id}"><p>${b.sents.map(sentHTML).join('')}</p><div class="slot"></div></div>`);
+    else if(b.type==='li') out.push(`<div class="blk" data-b="${b.id}"><ul style="margin:0;padding:0"><li class="pitem">${b.sents.map(sentHTML).join('')}</li></ul><div class="slot"></div></div>`);
+    else if(b.type==='float'){
+      const inner=b.img?`<img src="${b.img}" alt="${b.kind} ${b.num}" loading="lazy">`:'';
+      const cap=`<figcaption><span class="lab">${b.kind} ${b.num}.</span>${b.sents.map(sentHTML).join('')}</figcaption>`;
+      const tbl=b.table?`<div class="tbl"><table>${b.table.map(r=>`<tr>${r.map(c=>`<td colspan="${c.span}">${c.t}</td>`).join('')}</tr>`).join('')}</table></div>`:'';
+      out.push(`<div class="blk" data-b="${b.id}"><figure>${b.table?cap+tbl:inner+cap}</figure><div class="slot"></div></div>`);
+    }
+  }
+  $('paper').innerHTML=out.join('');
+  const segs=[];let cur=null;
+  for(const b of B){ if(b.type==='h2'){cur={name:b.num||b.html,ids:[]};segs.push(cur)} else if(b.sents&&cur) cur.ids.push(...b.sents.map(s=>s.id)); }
+  $('strip').innerHTML=segs.filter(g=>g.ids.length).map(g=>`<div class="seg"><div class="ticks">${g.ids.map(i=>`<i data-go="${i}" title="${i}"></i>`).join('')}</div><span>${esc(g.name.length>14?g.name.slice(0,12)+'…':g.name)}</span></div>`).join('');
+  if(window.MathJax&&MathJax.typesetPromise) typeset([$('paper')]);
+  else window.addEventListener('load',()=>typeset([$('paper')]));
+}
+
+/* show an edited sentence as a diff; restore the original otherwise */
+function paintSentence(el){
+  const sid=el.dataset.sid,n=notes[sid],tx=el.querySelector('.tx');
+  const want=n&&n.edit?'ed:'+n.edit:'orig';
+  if(tx.dataset.state===want) return;
+  tx.dataset.state=want;
+  tx.innerHTML=n&&n.edit?diffHTML(orig(sid),n.edit):S[sid].html;
+  typeset([tx]);
+}
+function paint(){
+  const ids=order.filter(i=>has(notes[i]));
+  document.querySelectorAll('.s').forEach(e=>{const n=notes[e.dataset.sid];e.classList.toggle('has',!!(n&&n.text)&&!(n&&n.edit));e.classList.toggle('ed',!!(n&&n.edit));e.classList.toggle('bm',meta.bookmark&&meta.bookmark.sid===e.dataset.sid);paintSentence(e)});
+  document.querySelectorAll('.strip i').forEach(e=>{const g=e.dataset.go;e.classList.toggle('has',has(notes[g]));e.classList.toggle('bmk',!!(meta.bookmark&&meta.bookmark.sid===g));e.classList.toggle('prog',!!(meta.progress&&meta.progress.sid===g))});
+  $('n').textContent=ids.length; $('n2').textContent=ids.length?`(${ids.length})`:'';
+  const bm=meta.bookmark&&S[meta.bookmark.sid]?meta.bookmark.sid:null, pr=meta.progress&&S[meta.progress.sid]?meta.progress.sid:null;
+  $('gobm').hidden=!bm; if(bm) $('gobm').textContent='Back to bookmark · '+bm;
+  $('goprog').hidden=!pr||pr===bm; if(pr) $('goprog').textContent='Last read · '+pr;
+  const byBlock={};ids.forEach(i=>(byBlock[blockOf[i]]=byBlock[blockOf[i]]||[]).push(i));
+  const card=i=>{const n=notes[i];return (n.edit?`<div class="ed"><b>Edited to:</b> ${esc(n.edit)}</div>`:'')+(n.text?`<div class="t">${esc(n.text)}</div>`:'')};
+  document.querySelectorAll('.blk').forEach(el=>{
+    const list=byBlock[el.dataset.b]||[];
+    el.classList.toggle('hasnote',list.length>0);
+    const slot=el.querySelector('.slot');
+    if(slot.querySelector('.editor')) return;
+    slot.innerHTML=list.map(i=>`<div class="inote" data-go="${i}"><span class="k">${i}</span>${card(i)}</div>`).join('');
+  });
+  $('list').innerHTML=ids.length?ids.map(i=>`<div class="note" data-go="${i}"><div class="k">${i}${notes[i].edit?' · edited':''}</div>${notes[i].edit?'':`<div class="q">${esc(orig(i))}</div>`}${card(i)}</div>`).join(''):'<p class="empty">Click any sentence in the text to comment on it or edit it.</p>';
+  if(notes._general&&document.activeElement!==$('gen')) $('gen').value=notes._general.text||'';
+  typeset([$('list'),...document.querySelectorAll('.inote')]);
+}
+
+function openEditor(sid){
+  closeEditor();
+  const el=document.querySelector(`.s[data-sid="${CSS.escape(sid)}"]`); el.classList.add('sel');
+  const slot=el.closest('.blk').querySelector('.slot');
+  const n=notes[sid]||{};
+  const isBm=meta.bookmark&&meta.bookmark.sid===sid;
+  slot.innerHTML=`<div class="editor"><div class="meta">Sentence ${esc(sid)}</div>
+  <label for="ed">Edit this sentence <span class="hint">(change it in place; keep $…$ maths as it is)</span></label>
+  <textarea id="ed" class="edit">${esc(n.edit||orig(sid))}</textarea>
+  <label for="ta">Comment <span class="hint">(optional: say why, or just comment without editing)</span></label>
+  <div class="chips">${['Unclear','Delete this','Simplify','Does not follow on','Check numbers/facts','Wrong word'].map(c=>`<button type="button" data-chip="${c}">${c}</button>`).join('')}</div>
+  <textarea id="ta" class="cmt" placeholder="Your comment">${esc(n.text||'')}</textarea>
+  <div class="row"><button class="primary" id="sv">Save</button><button id="cx">Cancel</button>${n.edit?'<button id="rv">Restore original</button>':''}${has(n)?'<button id="dl">Delete all</button>':''}<button id="bmk" class="bmb" style="border-color:var(--orange);color:var(--orange)">${isBm?'Remove bookmark':'Bookmark here'}</button><span class="msg" id="msg">⌘/Ctrl + Enter to save</span></div></div>`;
+  slot.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{const t=$('ta');t.value=(t.value?t.value.trim()+'; ':'')+b.dataset.chip;t.focus()});
+  const doSave=()=>{let e=$('ed').value.replace(/\s+/g,' ').trim();if(e===orig(sid).replace(/\s+/g,' ').trim())e='';save(sid,$('ta').value.trim(),e)};
+  $('sv').onclick=doSave;
+  $('cx').onclick=()=>{closeEditor();paint()};
+  if($('rv')) $('rv').onclick=()=>save(sid,$('ta').value.trim(),'');
+  if($('dl')) $('dl').onclick=()=>save(sid,'','');
+  $('bmk').onclick=()=>setMeta('bookmark',isBm?null:{sid,at:new Date().toISOString()}).then(()=>{closeEditor();paint()});
+  slot.querySelectorAll('textarea').forEach(x=>x.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))doSave()}));
+  setTimeout(()=>$('ed').focus({preventScroll:true}),0);
+}
+function closeEditor(){document.querySelectorAll('.s.sel').forEach(e=>e.classList.remove('sel'));document.querySelectorAll('.editor').forEach(e=>e.parentNode.innerHTML='')}
+
+function localGet(){try{return JSON.parse(localStorage.getItem('paperproof:'+document.title)||'{"notes":{},"meta":{}}')}catch(e){return{notes:{},meta:{}}}}
+function localPut(L){try{localStorage.setItem('paperproof:'+document.title,JSON.stringify(L))}catch(e){}}
+async function save(sid,text,edit){
+  const body={sid,text,edit:edit||'',sentence:S[sid]?orig(sid).slice(0,800):'',tex:S[sid]?S[sid].tex:'',updatedAt:new Date().toISOString()};
+  const keep=text||edit;
+  try{
+    if(db){ if(keep) await db.doc('notes/'+docId(sid)).set(body); else await db.doc('notes/'+docId(sid)).delete(); }
+    else { const L=localGet(); if(keep)L.notes[sid]=body; else delete L.notes[sid]; localPut(L); }
+    if(keep) notes[sid]=body; else delete notes[sid];
+    if(sid!=='_general') closeEditor(); paint(); return true;
+  }catch(e){ const m=$('msg')||$('genmsg'); if(m) m.textContent='Not saved ('+(e&&e.code||'error')+'); please try again'; return false }
+}
+async function setMeta(k,v){
+  meta[k]=v;
+  try{ if(db){ if(v) await db.doc('meta/'+k).set(v); else await db.doc('meta/'+k).delete(); } else { const L=localGet(); L.meta[k]=v; localPut(L); } }catch(e){}
+  paint();
+}
+
+function go(sid){
+  const el=document.querySelector(`.s[data-sid="${CSS.escape(sid)}"]`); if(!el) return;
+  if(document.body.classList.contains('only')&&!el.closest('.blk').classList.contains('hasnote')) $('only').click();
+  el.scrollIntoView({behavior:'smooth',block:'center'});
+  el.classList.add('sel'); setTimeout(()=>{if(!el.closest('.blk').querySelector('.editor'))el.classList.remove('sel')},1600);
+}
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('.editor')) return;
+  const s=e.target.closest('.s'); if(s){openEditor(s.dataset.sid);return}
+  const g=e.target.closest('[data-go]'); if(g){go(g.dataset.go);if(!e.target.closest('.strip'))openEditor(g.dataset.go)}
+});
+$('gobm').onclick=()=>meta.bookmark&&go(meta.bookmark.sid);
+$('goprog').onclick=()=>meta.progress&&go(meta.progress.sid);
+$('only').onclick=()=>{document.body.classList.toggle('only');$('only').classList.toggle('on')};
+$('gensave').onclick=async()=>{if(await save('_general',$('gen').value.trim(),''))$('genmsg').textContent='Saved'};
+$('done').onclick=async()=>{
+  const n=order.filter(i=>has(notes[i])).length;
+  try{ if(db) await db.doc('meta/status').set({done:true,count:n,at:new Date().toISOString()}); }catch(e){}
+  $('status').innerHTML=`<div class="warn">Recorded: ${n} comments or edits. Go back to your conversation with Claude and say the comments are ready; Claude will read them all and revise the paper.</div>`;
+};
+
+/* reading position: the first sentence below the sticky header, saved a moment after scrolling stops */
+let progTimer=null;
+window.addEventListener('scroll',()=>{
+  clearTimeout(progTimer);
+  progTimer=setTimeout(()=>{
+    const top=document.querySelector('header.top').getBoundingClientRect().bottom+8;
+    const el=[...document.querySelectorAll('.s')].find(e=>e.getBoundingClientRect().bottom>top);
+    if(el&&(!meta.progress||meta.progress.sid!==el.dataset.sid)) setMeta('progress',{sid:el.dataset.sid,at:new Date().toISOString()});
+  },2000);
+},{passive:true});
+
+function renderResolved(R){
+  R=R.filter(v=>v&&v.sid);
+    const rank=v=>{const k=order.indexOf(v.sid);return k<0?1e6:k};
+    R.sort((a,b)=>rank(a)-rank(b));
+    document.querySelectorAll('.nres').forEach(e=>e.textContent='('+R.length+')');
+    if(!R.length){$('reslist').innerHTML='<p class="empty">Nothing resolved yet.</p>';return}
+    let html='',last=null;
+    for(const v of R){
+      const sec=v.section||secOf[v.sid]||'Other';
+      if(sec!==last){html+=`<div class="rsec">${esc(sec)}</div>`;last=sec}
+      html+=`<div class="ritem"><div class="k" data-go="${esc(v.sid)}">${esc(v.sid)} ↗</div><div class="row2">
+        <span class="lab">Before</span><span class="was">${esc(v.sentence||'')}</span>
+        ${v.edit?`<span class="lab">Your edit</span><span class="you">${esc(v.edit)}</span>`:''}
+        ${v.text?`<span class="lab">Comment</span><span class="you">${esc(v.text)}</span>`:''}
+        <span class="lab">Action</span><span class="rp">${esc(v.reply||'Resolved')}</span>
+        <span class="lab">Now</span><span class="now">${esc(v.after||'')}</span></div></div>`;
+    }
+    $('reslist').innerHTML=html; typeset([$('reslist')]);
+}
+/* a sample state embedded in the page (examples and screenshots): shown when there is no shared store */
+const SAMPLE=(()=>{try{return JSON.parse(document.getElementById('sample').textContent)}catch(e){return null}})();
+render();
+{const L=localGet();Object.assign(notes,L.notes||{});Object.assign(meta,L.meta||{});paint()}
+(async()=>{
+  try{ db=window.claude&&await window.claude.use('db'); }catch(e){ db=null }
+  if(!db&&SAMPLE){
+    if(!Object.keys(notes).length) Object.assign(notes,SAMPLE.notes||{});
+    if(SAMPLE.meta) Object.assign(meta,SAMPLE.meta);
+    renderResolved(SAMPLE.resolved||[]); paint();
+    $('status').innerHTML='<div class="warn">Example page: the comments and resolved items are samples. Your own comments are kept in this browser.</div>'; return }
+  if(!db){ $('status').innerHTML='<div class="warn">Cannot reach the shared comment store, so comments are kept only in this browser. Open this page on claude.ai to share them with Claude.</div>'; return }
+  for(const k of Object.keys(notes)) delete notes[k];
+  db.collection('notes').onSnapshot(snap=>{
+    for(const k of Object.keys(notes)) delete notes[k];
+    snap.docs.forEach(d=>{const v=d.data(); if(v&&v.sid) notes[v.sid]=v});
+    paint();
+  },err=>{$('status').innerHTML='<div class="warn">Sync interrupted ('+esc(err.code)+'); reload the page to resume.</div>'});
+  db.collection('resolved').onSnapshot(snap=>renderResolved(snap.docs.map(d=>d.data())),()=>{});
+  db.collection('meta').onSnapshot(snap=>{
+    const got={};snap.docs.forEach(d=>got[d.id]=d.data());
+    meta.bookmark=got.bookmark||null; if(got.progress) meta.progress=got.progress; paint();
+  },()=>{});
+})();
+}
+
+</script>

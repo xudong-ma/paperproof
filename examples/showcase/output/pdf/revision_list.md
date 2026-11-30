@@ -1,0 +1,13 @@
+# Revision list
+
+PDF papers are comment-only, so PaperProof returns the revisions as a list to apply to the source.
+
+| id | page | original | revised | why |
+|---|---|---|---|---|
+| p1.2.2 | 1 | Existing methods that achieve a high quality, such as non-local means, are very slow, because they compare every patch with many other patches in a large search window, which makes them unsuitable for large images and for real-time applications. | High-quality methods such as non-local means are slow. They compare every patch with many others in a large search window, so they are impractical for large images and real-time use. | Split into two sentences: the first states the problem (slow), the second gives the reason and the consequence. |
+| p1.2.4 | 1 | On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, which is close to the 31.6 dB of non-local means, while being 40 times faster. | On a benchmark of 120 images, FastSmooth reaches a PSNR of 31.2 dB, close to the 31.6 dB of non-local means, and is more than 40 times faster. | Adopted your edit. Table 1 gives 31.5 s / 0.74 s = 42.6 times (Fig. 3: 42-43 times at every size), so "40 times" became "more than 40 times" here, in Section 3 and in the Fig. 3 caption. |
+| p2.1.2 | 2 | FastSmooth reaches 31.2 dB, close to non-local means, and is 40 times faster. | FastSmooth reaches 31.2 dB, 0.4 dB below non-local means, and is more than 40 times faster. | Consistency with the change above. |
+| F3.1.2 | 2 | FastSmooth is about 40 times faster than non-local means at every size. | FastSmooth is more than 40 times faster than non-local means at every size. | Consistency with the change above. |
+| p1.4.3 | 1 | Learned denoisers are accurate, but they need training data and a GPU. | Learned denoisers are accurate, but they need training data and a GPU, which are often not available where the images are taken. | Added the consequence, which leads to the next paragraph (a fast filter without training). Check that this matches your intent. |
+| F2.1.1 | 2 | Denoising a synthetic test image. | Denoising a synthetic test image (Gaussian noise with a standard deviation of 0.18 on a 0-1 intensity scale). | Added the noise level used to make the figure (0.18 on a 0-1 scale). |
+| p3.1.2 | 3 | It is nearly as good as non-local means and much faster, which makes it useful for large images and for real-time use. | It is almost as accurate as non-local means (0.4 dB lower) and more than 40 times faster, so it suits large images and real-time use. | Adopted your edit and gave the numbers, consistent with the abstract (0.4 dB lower, more than 40 times faster). |
